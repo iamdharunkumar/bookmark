@@ -76,6 +76,22 @@ export function useBookmarks() {
     setBookmarks((prev) => prev.filter((b) => b.id !== id))
   }, [])
 
+  // Delete multiple bookmarks at once
+  const deleteMultipleBookmarks = useCallback(async (ids: string[]) => {
+    if (ids.length === 0) return
+
+    const { error: deleteError } = await supabaseRef.current
+      .from("bookmarks")
+      .delete()
+      .in("id", ids)
+
+    if (deleteError) throw deleteError
+
+    // Remove all deleted bookmarks from state
+    const idSet = new Set(ids)
+    setBookmarks((prev) => prev.filter((b) => !idSet.has(b.id)))
+  }, [])
+
   // Set up realtime subscription for cross-tab sync
   useEffect(() => {
     fetchBookmarks()
@@ -129,6 +145,7 @@ export function useBookmarks() {
     error,
     addBookmark,
     deleteBookmark,
+    deleteMultipleBookmarks,
     refetch: fetchBookmarks,
   }
 }

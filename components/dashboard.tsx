@@ -9,16 +9,28 @@ import { BookmarkSkeleton } from "@/components/bookmark-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { SearchBar } from "@/components/search-bar";
 import { Toaster, toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import type { User } from "@supabase/supabase-js";
-import { Bookmark, Wifi } from "lucide-react";
+import { Bookmark, Wifi, Trash2, Loader2, CheckSquare, Square } from "lucide-react";
 
 interface DashboardProps {
   user: User;
 }
 
 export function Dashboard({ user }: DashboardProps) {
-  const { bookmarks, loading, addBookmark, deleteBookmark } = useBookmarks();
+  const { bookmarks, loading, addBookmark, deleteBookmark, deleteMultipleBookmarks } = useBookmarks();
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const filteredBookmarks = useMemo(() => {
     if (!searchQuery.trim()) return bookmarks;
@@ -30,6 +42,8 @@ export function Dashboard({ user }: DashboardProps) {
         b.url.toLowerCase().includes(query)
     );
   }, [bookmarks, searchQuery]);
+
+  const isSelectionMode = selectedIds.length > 0;
 
   const handleAdd = async (bookmark: Parameters<typeof addBookmark>[0]) => {
     try {
@@ -50,6 +64,7 @@ export function Dashboard({ user }: DashboardProps) {
   const handleDelete = async (id: string) => {
     try {
       await deleteBookmark(id);
+      setSelectedIds((prev) => prev.filter((x) => x !== id));
       toast.success("Bookmark deleted", {
         icon: <Bookmark className="h-4 w-4" />,
       });
@@ -62,8 +77,44 @@ export function Dashboard({ user }: DashboardProps) {
     }
   };
 
+  const handleToggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleClearSelection = () => {
+    setSelectedIds([]);
+  };
+
+  const handleSelectAll = () => {
+    if (selectedIds.length === filteredBookmarks.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredBookmarks.map((b) => b.id));
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    setBulkDeleting(true);
+    try {
+      await deleteMultipleBookmarks(selectedIds);
+      toast.success(`${selectedIds.length} bookmarks deleted`, {
+        icon: <Bookmark className="h-4 w-4" />,
+      });
+      setSelectedIds([]);
+      setShowBulkDeleteDialog(false);
+    } catch (err) {
+      toast.error("Failed to delete bookmarks", {
+        description: err instanceof Error ? err.message : "Something went wrong",
+      });
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
   return (
-    <div className="min-h-svh bg-background">
+    <div className="min-h-svh bg-background pb-24">
       <Header user={user} />
 
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
@@ -86,7 +137,23 @@ export function Dashboard({ user }: DashboardProps) {
                 </div>
               </div>
             </div>
-            <AddBookmarkForm onAdd={handleAdd} />
+            <div className="flex items-center gap-2">
+              {bookmarks.length > 0 && (
+                <Button
+                  variant="ghost"
+                  onClick={handleSelectAll}
+                  className="h-11 rounded-xl text-sm font-medium gap-2 border border-border/40 hover:bg-muted"
+                >
+                  {selectedIds.length === filteredBookmarks.length && filteredBookmarks.length > 0 ? (
+                    <CheckSquare className="h-4 w-4 text-primary" />
+                  ) : (
+                    <Square className="h-4 w-4" />
+                  )}
+                  Select All
+                </Button>
+              )}
+              <AddBookmarkForm onAdd={handleAdd} />
+            </div>
           </div>
 
           {/* Search — only show when there are bookmarks */}
@@ -128,11 +195,92 @@ export function Dashboard({ user }: DashboardProps) {
                 bookmark={bookmark}
                 onDelete={handleDelete}
                 index={index}
+                isSelected={selectedIds.includes(bookmark.id)}
+                onToggleSelect={handleToggleSelect}
+                isSelectionMode={isSelectionMode}
               />
             ))}
           </div>
         )}
       </main>
+
+      {/* Floating Bulk Action Bar */}
+      {isSelectionMode && (
+        <div className="fixed bottom-6 left-1/2 z-50 w-full max-w-lg -translate-x-1/2 px-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/80 bg-background/95 p-3.5 shadow-2xl backdrop-blur-md dark:border-border/50">
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium px-2 py-1 rounded-lg bg-primary/10 text-primary">
+                {selectedIds.length} Selected
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleClearSelection}
+                className="h-9 rounded-xl text-xs font-semibold px-3 hover:bg-muted"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setShowBulkDeleteDialog(true)}
+                className="h-9 rounded-xl text-xs font-semibold gap-1.5 px-3.5 shadow-md shadow-destructive/15 hover:shadow-destructive/25 transition-all duration-200 active:scale-[0.97]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <Dialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-heading">
+              Delete Bookmarks
+            </DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-foreground">
+                {selectedIds.length} bookmarks
+              </span>
+              ? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="ghost"
+              onClick={() => setShowBulkDeleteDialog(false)}
+              disabled={bulkDeleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleBulkDelete}
+              disabled={bulkDeleting}
+              className="gap-2"
+            >
+              {bulkDeleting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="h-4 w-4" />
+                  Delete Bookmarks
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Toaster
         position="bottom-right"

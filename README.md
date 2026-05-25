@@ -9,12 +9,13 @@ A production-ready smart bookmark manager built with **Next.js 16 (App Router)**
 ## ✨ Features
 
 - **Google OAuth Login** — Seamless sign-in with Google. No email/password.
-- **Add Bookmarks** — Save any URL with auto-favicon fetching and validation.
+- **Add Bookmarks** — Save any URL with auto-favicon fetching and validation in a beautiful Dialog modal.
 - **Private Bookmarks** — Each user's bookmarks are private, enforced by Supabase Row Level Security (RLS).
 - **Real-Time Sync** — Bookmarks update instantly across all open tabs via Supabase Realtime.
 - **Delete with Confirmation** — A dialog prevents accidental bookmark deletions.
+- **Multi-Select Bulk Delete (Bonus Feature)** — Select multiple bookmarks at once with a premium glassmorphic selection toolbar and batch-delete them with a single confirmation prompt.
 - **Search & Filter (Bonus Feature)** — Instantly search bookmarks by title or URL.
-- **Polished UI** — Dark mode, loading skeletons, empty states, animations, and responsive design.
+- **Polished UI** — Dark mode, loading skeletons, empty states, CSS transitions, and responsive design.
 
 ---
 

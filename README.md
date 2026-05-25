@@ -2,7 +2,7 @@
 
 A production-ready, high-performance smart bookmark manager built with **Next.js 16 (App Router)**, **Supabase (Auth, RLS, Realtime)**, and **Tailwind CSS 4**. Save, organize, and manage your bookmarks with real-time sync across tabs — all secured by enterprise-grade Google OAuth.
 
-🔗 **Production URL**: `https://your-app.vercel.app`
+🔗 **Production URL**: `https://markly-chi.vercel.app/`
 
 ---
 
